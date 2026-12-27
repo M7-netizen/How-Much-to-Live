@@ -68,16 +68,6 @@
   .cf-row.key{border-top:1px solid var(--border);margin-top:6px;padding-top:9px;}
   .cf-row.key .k{font-weight:600;} .cf-caption{font-size:11px;color:var(--text-faint);margin-top:6px;line-height:1.5;}
   .total-caption{font-size:11px;color:var(--text-faint);margin-top:6px;}
-  /* balance card: dashed divider + 收入/支出 rows (receipt feel) */
-  .total-split{margin-top:18px;padding-top:16px;border-top:1px dashed rgba(236,228,212,.18);}
-  .total-split .tsplit{display:flex;justify-content:space-between;align-items:baseline;padding:6px 0;}
-  .total-split .tsplit .k{font-size:14px;color:var(--text-dim);}
-  .total-split .tsplit .v{font-family:var(--font-num);font-size:16px;color:var(--amt);}
-  #total-sub{margin-top:10px;color:var(--text-faint);}
-  .total-amt .cur{color:var(--gold);opacity:.82;margin-right:.04em;}
-  /* left-align the balance card */
-  .total-card{text-align:left;}
-  #total-lbl,#total-amt{text-align:left;}
   /* first screen: top categories only, rest behind 查看全部 */
   #cat-list .cat-extra{display:none;}
   #cat-list.show-all .cat-extra{display:block;}
@@ -85,6 +75,14 @@
     border:1px solid var(--border);border-radius:12px;color:var(--text-dim);
     font-family:var(--font-sans);font-size:13px;cursor:pointer;transition:.15s;}
   .cat-more-btn:hover{border-color:var(--gold);color:var(--gold);}
+  /* merged record entry: prominent + nav button and 支出|收入 toggle */
+  .nav-btn.nav-add{background:var(--gold)!important;color:#0f0f0b!important;font-weight:700!important;border-color:var(--gold)!important;}
+  .nav-btn.nav-add:hover{filter:brightness(1.05);}
+  .rec-toggle{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);
+    border-radius:999px;padding:4px;margin:12px 0 4px;}
+  .rec-seg{flex:1;border:0;background:transparent;color:var(--text-dim);font-family:var(--font-sans);
+    font-size:14px;font-weight:600;padding:10px 0;border-radius:999px;cursor:pointer;transition:.15s;}
+  .rec-seg.active{background:var(--gold);color:#120f09;}
   /* history: grouped by date, scannable rows */
   .txn-day{display:flex;justify-content:space-between;align-items:baseline;
     margin:18px 2px 8px;font-size:12px;color:var(--text-dim);letter-spacing:.04em;}
@@ -98,7 +96,7 @@
     border-bottom:1px solid var(--border)!important;margin-bottom:0!important;padding:14px 2px!important;}
   #cat-list .cat-row:hover{background:transparent!important;}
   #cat-list .cat-row:last-of-type{border-bottom:0!important;}
-  .total-amt .cur{font-size:.46em;font-weight:400;color:var(--gold);opacity:.82;margin-right:.14em;letter-spacing:0;}
+  .total-amt .cur{font-size:.46em;font-weight:400;color:var(--text-dim);margin-right:.14em;letter-spacing:0;}
   /* detail amounts: Regular, right-aligned, tabular */
   .cat-amt,.txn-amt,.sub-amt,.cat-detail-sub-amt{font-weight:400!important;text-align:right;}
   body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
@@ -519,6 +517,107 @@
   @keyframes fadeUp{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
   ::-webkit-scrollbar{width:5px;}
   ::-webkit-scrollbar-thumb{background:rgba(201,169,110,0.25);border-radius:3px;}
+/* Warm ledger: display figures, compact controls, continuous lists. */
+:root {
+  color-scheme: dark;
+  --bg: #12110f;
+  --surface: #1c1a16;
+  --surface2: #26231d;
+  --text: #f1ebe1;
+  --text-dim: #c2b7a7;
+  --text-faint: #a39787;
+  --border: rgba(241,235,225,.12);
+  --border2: rgba(241,235,225,.24);
+  --gold: #ddbc82;
+  --amt: var(--text);
+  --radius: 16px;
+}
+body { padding-top: calc(57px + var(--safe-top)); }
+body::before { display:none; }
+header { background:var(--bg); padding-top:calc(6px + var(--safe-top)); padding-bottom:6px; }
+header nav { max-width:640px; margin:auto; }
+.nav-btn { position:relative; min-height:44px; border:0; border-radius:8px; }
+.nav-btn.active { background:var(--gold-dim); color:var(--gold); }
+.month-bar { top:calc(57px + var(--safe-top)); background:var(--bg); padding:6px 0; }
+.month-label { color:var(--text); font-size:14px; letter-spacing:0; }
+.month-arrow { width:44px; height:44px; border:0; border-radius:8px; }
+.month-arrow:not(:disabled):hover { background:var(--surface2); }
+.wrap { max-width:680px; padding-inline:clamp(14px,5vw,28px); }
+.total-card {
+  background:var(--surface); border:1px solid var(--border); box-shadow:none;
+  text-align:left; padding:24px clamp(16px,5vw,28px);
+}
+.total-lbl { font-size:14px; letter-spacing:0; }
+.total-amt {
+  font-family:var(--font-serif)!important; font-size:clamp(32px,10vw,54px)!important;
+  line-height:1.08; white-space:nowrap; margin:9px 0 14px;
+}
+.total-amt .cur { font-family:var(--font-sans); margin-right:.28em; }
+.total-sub { line-height:1.7; color:var(--text-dim); }
+.total-caption { color:var(--text-faint); font-size:12px; }
+.section-title,.filter-label { font-size:13px; font-weight:600; letter-spacing:0; }
+.cat-row,.txn-row {
+  background:transparent; border:0; border-bottom:1px solid var(--border);
+  border-radius:0; margin:0; padding:13px 4px;
+}
+.cat-row:hover { background:var(--surface); }
+.cat-row:active { transform:none; }
+.bar-fill { background:currentColor; }
+.txn-amt,.cat-amt { font-size:14px; }
+.txn-date,.txn-note { font-size:12px; }
+.entry-card,.modal { background:var(--surface); padding:clamp(16px,5vw,24px); }
+.card-title,.settings-title,.modal-title,.cat-detail-name {
+  font-family:var(--font-sans); font-size:17px; font-weight:600;
+}
+.cat-chip,.sub-chip,.pay-chip,.edit-cat-chip,.owner-btn,.icon-btn,.add-cat-btn {
+  border-radius:8px; min-height:36px;
+}
+.owner-btn.active { background:var(--gold-dim); color:var(--gold); }
+.add-cat-btn { background:var(--surface2)!important; color:var(--text); border:1px solid var(--border2); }
+.submit-btn,#import-confirm-btn { min-height:46px; background:var(--gold)!important; color:var(--bg); }
+input:not([type=checkbox]):not([type=radio]),select,textarea { font-size:16px; }
+:is(button,input,textarea,select,summary):focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
+.cashflow-trigger {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  width:100%; min-height:44px; background:transparent; border:0; padding:0;
+  text-align:left; color:var(--text); cursor:pointer;
+}
+.cashflow-trigger .section-title { color:inherit; }
+.cf-row { gap:12px; }
+.cf-row .v { text-align:right; }
+/* Use the same rhythm for receipt labels and their amounts. */
+.total-card,.cat-row,.txn-row,#cashflow-card {
+  font-family:var(--font-num);
+}
+.total-card {
+  border-radius:8px;
+}
+.total-card .total-amt {
+  font-family:var(--font-num)!important;
+  font-size:clamp(28px,8.5vw,46px)!important;
+}
+.total-card .total-amt .cur { font-family:inherit; font-size:.52em; }
+.total-lbl,.total-caption,.cat-name,.txn-cat,.cf-row .k {
+  font-weight:400; letter-spacing:.035em;
+}
+.total-sub {
+  border-top:1px dashed var(--border2);
+  padding-top:12px;
+}
+#page-dashboard .total-card { background:var(--surface); }
+#page-dashboard .total-amt {
+  display:flex; align-items:baseline; gap:.16em;
+  font-size:clamp(26px,9vw,56px)!important;
+  color:var(--gold);
+}
+#page-dashboard .total-amt .cur { margin-right:0; color:inherit; }
+.receipt-line { display:flex; justify-content:space-between; gap:12px; padding:4px 0; font-size:14px; }
+.receipt-line strong { color:var(--text); font-weight:500; white-space:nowrap; }
+#page-dashboard .total-caption { margin-top:9px; }
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation-duration:.01ms!important; transition-duration:.01ms!important; }
+}
+
 </style>
 </head>
 <body>
@@ -560,9 +659,9 @@
 </header>
 
 <div class="month-bar" id="month-bar-el">
-  <button class="month-arrow" onclick="changeMonth(-1)">‹</button>
+  <button class="month-arrow" aria-label="上个月" onclick="changeMonth(-1)">‹</button>
   <span class="month-label" id="month-label"></span>
-  <button class="month-arrow" id="next-btn" onclick="changeMonth(1)">›</button>
+  <button class="month-arrow" id="next-btn" aria-label="下个月" onclick="changeMonth(1)">›</button>
 </div>
 
 <div class="wrap">
@@ -570,9 +669,8 @@
   <div class="page active" id="page-dashboard">
     <div class="owner-switch" id="dash-owner-switch" style="margin-top:10px;"></div>
     <div class="total-card">
-      <div class="total-lbl" id="total-lbl">本月收支结余</div>
+      <div class="total-lbl">本月收支结余</div>
       <div class="total-amt" id="total-amt">S$ 0.00</div>
-      <div class="total-split" id="total-split"></div>
       <div class="total-sub" id="total-sub">暂无记录</div>
     </div>
     <div class="section-title">支出排行</div>
@@ -586,10 +684,10 @@
     </div>
     <!-- CASH FLOW (collapsible) -->
     <div class="entry-card" id="cashflow-card" style="margin-top:14px;padding:16px 18px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;" onclick="document.getElementById('cashflow-card').classList.toggle('cf-open')">
-        <div class="section-title" style="margin:0;">现金流</div>
+      <button type="button" class="cashflow-trigger" aria-controls="cf-detail" aria-expanded="false" onclick="this.setAttribute('aria-expanded', document.getElementById('cashflow-card').classList.toggle('cf-open'))">
+        <span class="section-title" style="margin:0;">现金流</span>
         <span class="cf-toggle" style="font-size:12px;color:var(--text-dim);">明细 ▾</span>
-      </div>
+      </button>
       <div id="cashflow-summary" style="margin-top:12px;"></div>
       <div id="cf-detail"></div>
       <div style="margin-top:12px;"><button class="add-cat-btn" style="font-size:11px;padding:4px 10px;" onclick="addRepay()">＋ 记录还款</button></div>
@@ -1642,6 +1740,14 @@ function buildDashOwnerSwitch(){
 
 let isAnimating = false;
 
+window.openAddEntry=function(){
+  if(currentPage!=='entry') showPage('entry');
+  setTimeout(()=>{const a=document.getElementById('amt-input'); if(a){a.focus();}},360);
+};
+window.openIncomeEntry=function(){
+  if(currentPage!=='income') showPage('income');
+  setTimeout(()=>{const a=document.getElementById('income-amt-input'); if(a){a.focus();}},360);
+};
 window.showPage=function(name, direction){
   if(name === currentPage) return;
   if(isAnimating) return;
@@ -1818,20 +1924,21 @@ function renderDash(){
   const mt=mTxns(dashOwner);
   renderCashflow(mt);
   const tot=mt.reduce((s,t)=>s+t.amount,0);
-  const ownerLabel = dashOwner==='all' ? '' : dashOwner+'的';
-  document.getElementById('total-lbl-el')?.remove();
-  const incFiltered = dashOwner==='all' ? incomeTxns.filter(t=>t.month===smk()) : incomeTxns.filter(t=>t.month===smk()&&(t.owner||owners[0])===dashOwner);
-  const incTot = incFiltered.reduce((s,t)=>s+t.amount,0);
-  const net = incTot - tot;
-  const sign = net >= 0 ? '+' : '−';
-  // HERO = 收支结余, gold with sign
+  const income = incomeTxns.filter(t => t.month === smk() &&
+    (dashOwner === 'all' || (t.owner || owners[0]) === dashOwner));
+  const incomeTotal = income.reduce((sum, t) => sum + t.amount, 0);
+  const balance = Math.round((incomeTotal - tot) * 100) / 100;
+  const format = new Intl.NumberFormat('en-SG', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const sign = balance > 0 ? '+' : balance < 0 ? '−' : '';
   document.getElementById('total-amt').innerHTML =
-    `<span class="cur">${sign}S$</span>${Math.abs(net).toFixed(2)}`;
-  // supporting: 收入 / 支出 as simple rows under a dashed divider
-  document.getElementById('total-split').innerHTML =
-    `<div class="tsplit"><span class="k">收入</span><span class="v">S$ ${incTot.toFixed(2)}</span></div>`
-    + `<div class="tsplit"><span class="k">支出</span><span class="v">S$ ${tot.toFixed(2)}</span></div>`;
-  document.getElementById('total-sub').innerHTML = '收支结余 ＝ 收入 − 支出';
+    '<span class="cur">' + sign + 'S$</span><span>' + format.format(Math.abs(balance)) + '</span>';
+  // negative balance (overspent) → red; otherwise gold
+  document.getElementById('total-amt').style.color = balance < 0 ? '#CB8E7C' : '';
+  document.querySelectorAll('#total-amt .cur').forEach(e=>{ e.style.color = balance < 0 ? '#CB8E7C' : ''; e.style.opacity='.8'; });
+  document.getElementById('total-sub').innerHTML =
+    '<div class="receipt-line"><span>收入</span><strong>S$ ' + format.format(incomeTotal) + '</strong></div>' +
+    '<div class="receipt-line"><span>支出</span><strong>S$ ' + format.format(tot) + '</strong></div>' +
+    '<div class="total-caption">收支结余 = 收入 − 支出</div>';
   updatePendingUI();
 
   const tm={};
