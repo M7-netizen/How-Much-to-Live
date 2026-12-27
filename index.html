@@ -679,6 +679,18 @@
       <div class="total-sub" id="income-net"></div>
     </div>
 
+    <div id="income-stats-section" style="display:none;">
+      <div class="section-title">收入来源占比</div>
+      <div id="income-cat-list"></div>
+      <div id="income-donut-section" style="display:none;">
+        <div class="section-title">占比分布</div>
+        <div style="display:flex;justify-content:center;">
+          <svg id="income-donut-svg" width="150" height="150" viewBox="0 0 150 150"></svg>
+        </div>
+        <div id="income-legend-items" class="legend"></div>
+      </div>
+    </div>
+
     <div class="entry-card" style="margin-top:0;">
       <div class="card-title">记录收入</div>
       <div class="owner-switch" id="income-owner-switch"></div>
@@ -775,13 +787,9 @@
           <button class="add-cat-btn" onclick="exportCSV('month')">下载当前月</button>
           <button class="add-cat-btn" style="background:var(--text-dim);" onclick="exportCSV('all')">下载全部</button>
         </div>
+        <div class="field-lbl" style="margin:14px 0 6px;">导出当前类别结构（包含用户新增的类别与细分）</div>
+        <button class="add-cat-btn" style="background:#9A7BBE;" onclick="exportCategoryCSV()">下载类别与细分</button>
         <textarea id="export-preview" readonly placeholder="点「复制」后，CSV 内容会显示在这里，并已复制到剪贴板" style="width:100%;box-sizing:border-box;height:120px;margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,0.04);color:var(--text);font-size:11px;font-family:monospace;resize:vertical;"></textarea>
-
-        <div class="field-lbl" style="margin:14px 0 6px;">类别结构（含自定义类别与细分）</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="add-cat-btn" style="background:#6BA89A;" onclick="copyCategoryCSV()">复制类别与细分</button>
-          <button class="add-cat-btn" onclick="exportCategoryCSV()">下载类别与细分</button>
-        </div>
       </div>
 
       <!-- Data import -->
@@ -2922,6 +2930,64 @@ window.addIncomeTxn = async function(){
   savePending();
 };
 
+function renderIncomeStats(){
+  const sec=document.getElementById('income-stats-section');
+  if(!sec) return;
+  const mt=incomeTxns.filter(t=>t.month===smk());
+  const tot=mt.reduce((s,t)=>s+t.amount,0);
+  if(!mt.length||tot<=0){ sec.style.display='none'; return; }
+  sec.style.display='block';
+
+  // per-category totals
+  const tm={};
+  mt.forEach(t=>{ tm[t.catId]=(tm[t.catId]||0)+t.amount; });
+  const sorted=incomeCats.map(c=>({...c,total:tm[c.id]||0}))
+    .filter(c=>c.total>0).sort((a,b)=>b.total-a.total);
+
+  // bars list
+  const list=document.getElementById('income-cat-list');list.innerHTML='';
+  sorted.forEach((cat,i)=>{
+    const pct=tot>0?cat.total/tot*100:0;
+    const row=document.createElement('div');row.className='cat-row';row.style.animationDelay=(i*.04)+'s';
+    row.innerHTML=`
+      <div class="cat-row-top">
+        <div class="cat-info">
+          <span class="cat-emoji">${cat.emoji||'💰'}</span>
+          <span class="cat-name">${cat.label}</span>
+          ${i===0?'<span class="cat-badge">最大来源</span>':''}
+        </div>
+        <div class="cat-amounts">
+          <span class="cat-amt">S$ ${cat.total.toFixed(2)}</span>
+          <span class="cat-pct">${pct.toFixed(1)}%</span>
+        </div>
+      </div>
+      <div class="bar-bg"><div class="bar-fill" style="width:0%;background:${cat.color||'#6BA89A'}" data-w="${pct}"></div></div>`;
+    list.appendChild(row);
+  });
+  requestAnimationFrame(()=>document.querySelectorAll('#income-cat-list .bar-fill').forEach(b=>b.style.width=b.dataset.w+'%'));
+
+  // donut
+  const ds=document.getElementById('income-donut-section');
+  const svg=document.getElementById('income-donut-svg');
+  if(sorted.length<2){ ds.style.display='none'; }
+  else {
+    ds.style.display='block';
+    const cx=75,cy=75,r=60,inn=36;let ang=-Math.PI/2;let paths='';
+    sorted.forEach(c=>{
+      const fr=c.total/tot,sw=fr*2*Math.PI;
+      const x1=cx+r*Math.cos(ang),y1=cy+r*Math.sin(ang);
+      const x2=cx+r*Math.cos(ang+sw),y2=cy+r*Math.sin(ang+sw);
+      const xi1=cx+inn*Math.cos(ang),yi1=cy+inn*Math.sin(ang);
+      const xi2=cx+inn*Math.cos(ang+sw),yi2=cy+inn*Math.sin(ang+sw);
+      const lg=sw>Math.PI?1:0;
+      paths+=`<path d="M${xi1} ${yi1} L${x1} ${y1} A${r} ${r} 0 ${lg} 1 ${x2} ${y2} L${xi2} ${yi2} A${inn} ${inn} 0 ${lg} 0 ${xi1} ${yi1}Z" fill="${c.color||'#6BA89A'}" stroke="#0f0f0b" stroke-width="1.5"/>`;
+      ang+=sw;
+    });
+    svg.innerHTML=paths;
+    document.getElementById('income-legend-items').innerHTML=sorted.map(c=>`<div class="legend-item"><span class="legend-dot" style="background:${c.color||'#6BA89A'}"></span><span class="legend-lbl">${c.emoji||'💰'} ${c.label}</span></div>`).join('');
+  }
+}
+
 function renderIncomePage(){
   const mt = incomeTxns.filter(t => t.month === smk()).sort((a,b) => new Date(b.date)-new Date(a.date));
   const list = document.getElementById('income-history-list');
@@ -2933,6 +2999,7 @@ function renderIncomePage(){
   const netColor = net >= 0 ? '#6BA89A' : '#c97a7a';
 
   document.getElementById('income-total').textContent = `S$ ${tot.toFixed(2)}`;
+  renderIncomeStats();
   document.getElementById('income-net').innerHTML = `本月支出 S$ ${expTot.toFixed(2)} &nbsp;·&nbsp; <span style="color:${netColor}">${netStr}</span>`;
 
   if(!mt.length){ list.innerHTML = '<div class="empty-state">本月暂无收入记录</div>'; return; }
@@ -3402,7 +3469,7 @@ window.exportCSV = function(scope){
 
 // Export the live category structure received from Firestore (or the offline cache).
 // The last two columns make categories/subcategories added after the built-in defaults easy to identify.
-function buildCategoryCSV(){
+window.exportCategoryCSV = function(){
   const defaultExpense = new Map(DEFAULT_CATS.map(c => [c.id, c]));
   const defaultIncome = new Map(DEFAULT_INCOME_CATS.map(c => [c.id, c]));
   const rows = [['类型','类别ID','类别','细分','用户新增类别','用户新增细分']];
@@ -3432,26 +3499,6 @@ function buildCategoryCSV(){
   const csv = rows.map(row =>
     row.map(cell => '"' + String(cell).replace(/"/g,'""') + '"').join(',')
   ).join('\n');
-  return { csv, count: rows.length-1 };
-}
-
-window.copyCategoryCSV = async function(){
-  const { csv, count } = buildCategoryCSV();
-  const preview = document.getElementById('export-preview');
-  if(preview) preview.value = csv;
-  let copied = false;
-  try{
-    await navigator.clipboard.writeText(csv);
-    copied = true;
-  }catch(e){
-    if(preview){ preview.focus(); preview.select(); try{ document.execCommand('copy'); copied = true; }catch(e2){} }
-  }
-  if(copied) toast('已复制 '+count+' 行类别与细分');
-  else toast('已显示 '+count+' 行，请手动全选复制');
-};
-
-window.exportCategoryCSV = function(){
-  const { csv, count } = buildCategoryCSV();
   const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -3460,7 +3507,7 @@ window.exportCategoryCSV = function(){
   document.body.appendChild(a); a.click();
   document.body.removeChild(a);
   setTimeout(()=>URL.revokeObjectURL(url), 1000);
-  toast('已导出 '+count+' 行类别与细分');
+  toast('已导出 '+(rows.length-1)+' 行类别与细分');
 };
 
 function toast(msg){
