@@ -864,11 +864,11 @@
       <button class="cat-detail-close" onclick="document.getElementById('cat-detail-overlay').classList.remove('open')">×</button>
     </div>
     <div id="cd-rows"></div>
-    <div style="margin-top:16px;">
+    <div id="cd-pie-wrap" style="margin-top:16px;">
       <svg id="cd-pie" width="100%" height="160" viewBox="0 0 320 160" style="display:block;"></svg>
       <div id="cd-pie-legend" style="display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;"></div>
     </div>
-    <button class="cat-detail-see-all" onclick="catDetailGoHistory()">查看全部明细 →</button>
+    <button id="cd-see-all" class="cat-detail-see-all" onclick="catDetailGoHistory()">查看全部明细 →</button>
   </div>
 </div>
 
@@ -2721,6 +2721,9 @@ window.openCatDetail = function(catId) {
   const cat = gc(catId);
   if(!cat) return;
   catDetailId = catId;
+  // restore expense-mode UI (income detail hides these)
+  document.getElementById('cd-pie-wrap').style.display = '';
+  document.getElementById('cd-see-all').style.display = '';
 
   const mt = mTxns();
   const catTxns = mt.filter(t => t.catId === catId);
@@ -2807,6 +2810,45 @@ window.openCatDetail = function(catId) {
 window.closeCatDetail = function(e) {
   if(e.target === document.getElementById('cat-detail-overlay'))
     document.getElementById('cat-detail-overlay').classList.remove('open');
+};
+
+// Income category drill-down: income has no sub, so list each transaction
+window.openIncomeCatDetail = function(catId) {
+  const cat = incomeCats.find(c => c.id === catId);
+  if(!cat) return;
+  const mt = incomeTxns.filter(t => t.month === smk() && t.catId === catId)
+    .sort((a,b) => new Date(b.date) - new Date(a.date));
+  const total = mt.reduce((s,t) => s + t.amount, 0);
+
+  document.getElementById('cd-emoji').textContent = cat.emoji || '💰';
+  document.getElementById('cd-name').textContent = cat.label;
+  document.getElementById('cd-total').textContent = `本月合计 S$ ${total.toFixed(2)} · ${mt.length} 笔`;
+
+  // hide pie + see-all (not meaningful for income)
+  document.getElementById('cd-pie-wrap').style.display = 'none';
+  document.getElementById('cd-see-all').style.display = 'none';
+
+  document.getElementById('cd-rows').innerHTML = mt.map(t => {
+    const d = new Date(t.date);
+    const ds = `${d.getDate()} ${MONTHS[d.getMonth()]} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    const pct = total > 0 ? (t.amount/total*100) : 0;
+    return `
+      <div class="cat-detail-row" onclick="openEditTxn('${t.id}', true)" style="cursor:pointer;">
+        <div class="cat-detail-sub-info">
+          <div class="cat-detail-sub-name">${t.note || '（无备注）'}</div>
+          <div class="cat-detail-bar-wrap">
+            <div class="cat-detail-bar" style="width:${pct}%;background:${cat.color||'#6BA89A'};"></div>
+          </div>
+          <div style="font-size:11px;color:var(--text-faint);margin-top:3px;">${ds}${t.owner && owners.length>1 ? ' · '+t.owner : ''}</div>
+        </div>
+        <div class="cat-detail-sub-amounts">
+          <span class="cat-detail-sub-amt" style="color:#6BA89A;">+S$ ${t.amount.toFixed(2)}</span>
+          <span class="cat-detail-sub-pct">${pct.toFixed(1)}%</span>
+        </div>
+      </div>`;
+  }).join('') || '<div class="empty-state">本月此类别暂无记录</div>';
+
+  document.getElementById('cat-detail-overlay').classList.add('open');
 };
 
 window.catDetailGoHistory = function() {
@@ -2949,6 +2991,8 @@ function renderIncomeStats(){
   sorted.forEach((cat,i)=>{
     const pct=tot>0?cat.total/tot*100:0;
     const row=document.createElement('div');row.className='cat-row';row.style.animationDelay=(i*.04)+'s';
+    row.style.cursor='pointer';
+    row.onclick=()=>openIncomeCatDetail(cat.id);
     row.innerHTML=`
       <div class="cat-row-top">
         <div class="cat-info">
@@ -2959,6 +3003,7 @@ function renderIncomeStats(){
         <div class="cat-amounts">
           <span class="cat-amt">S$ ${cat.total.toFixed(2)}</span>
           <span class="cat-pct">${pct.toFixed(1)}%</span>
+          <span style="font-size:11px;color:var(--text-faint);margin-left:4px;">›</span>
         </div>
       </div>
       <div class="bar-bg"><div class="bar-fill" style="width:0%;background:${cat.color||'#6BA89A'}" data-w="${pct}"></div></div>`;
