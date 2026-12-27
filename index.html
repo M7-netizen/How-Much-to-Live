@@ -2392,7 +2392,7 @@ window.delTxnFn=async function(id){
 function renderSettings(keepOpenId){
   // Populate owner name inputs
   var o1=document.getElementById('owner1-input'); if(o1) o1.value=owners[0];
-  var o2=document.getElementById('owner2-input'); if(o2) o2.value=owners[1];
+  var o2=document.getElementById('owner2-input'); if(o2) o2.value=owners[1]||'';
   renderCardSettings();
   populateExportMonths();
   setupImportDropzone();
@@ -2417,6 +2417,7 @@ function renderSettings(keepOpenId){
         <div class="sub-tags" id="stags-${cat.id}"></div>
         <div class="add-sub-row">
           <input class="add-sub-input" id="sinput-${cat.id}" placeholder="输入细分名称，按 Enter 添加"
+            onfocus="scrollSubInputIntoView(this)"
             onkeydown="if(event.key==='Enter')addSub('${cat.id}')">
           <button class="add-sub-btn" onclick="addSub('${cat.id}')">添加</button>
         </div>
@@ -2428,8 +2429,7 @@ function renderSettings(keepOpenId){
 
   // Render income cats
   const ilist = document.getElementById('income-settings-list');
-  if(!ilist) { console.
- return; }
+  if(!ilist) return;
   const iOpenIds = keepOpenId ? [keepOpenId] : [...ilist.querySelectorAll('.settings-cat.open')].map(el=>el.dataset.id);
   ilist.innerHTML='';
   incomeCats.forEach(cat=>{
@@ -2449,6 +2449,7 @@ function renderSettings(keepOpenId){
         <div class="sub-tags" id="istags-${cat.id}"></div>
         <div class="add-sub-row">
           <input class="add-sub-input" id="isinput-${cat.id}" placeholder="输入细分名称，按 Enter 添加"
+            onfocus="scrollSubInputIntoView(this)"
             onkeydown="if(event.key==='Enter')addIncomeSub('${cat.id}')">
           <button class="add-sub-btn" onclick="addIncomeSub('${cat.id}')">添加</button>
         </div>
@@ -2458,7 +2459,18 @@ function renderSettings(keepOpenId){
     if(iOpenIds.includes(cat.id)) el.classList.add('open');
   });
 }
-window.toggleSCat=function(h){h.parentElement.classList.toggle('open');};
+window.toggleSCat=function(h){
+  const el=h.parentElement;
+  el.classList.toggle('open');
+  if(el.classList.contains('open')){
+    // 展开后把整块（含细分输入框）滚入视野，避免被屏幕底部/键盘遮住
+    setTimeout(()=>{ try{ el.scrollIntoView({behavior:'smooth',block:'nearest'}); }catch(e){} },80);
+  }
+};
+// 手机上点细分输入框时，键盘会遮住它——聚焦后滚到可见区
+window.scrollSubInputIntoView=function(inp){
+  setTimeout(()=>{ try{ inp.scrollIntoView({behavior:'smooth',block:'center'}); }catch(e){} },300);
+};
 
 function renderSubTags(catId){
   const cat=gc(catId);const c=document.getElementById('stags-'+catId);if(!c)return;
