@@ -68,6 +68,16 @@
   .cf-row.key{border-top:1px solid var(--border);margin-top:6px;padding-top:9px;}
   .cf-row.key .k{font-weight:600;} .cf-caption{font-size:11px;color:var(--text-faint);margin-top:6px;line-height:1.5;}
   .total-caption{font-size:11px;color:var(--text-faint);margin-top:6px;}
+  /* balance card: dashed divider + 收入/支出 rows (receipt feel) */
+  .total-split{margin-top:18px;padding-top:16px;border-top:1px dashed rgba(236,228,212,.18);}
+  .total-split .tsplit{display:flex;justify-content:space-between;align-items:baseline;padding:6px 0;}
+  .total-split .tsplit .k{font-size:14px;color:var(--text-dim);}
+  .total-split .tsplit .v{font-family:var(--font-num);font-size:16px;color:var(--amt);}
+  #total-sub{margin-top:10px;color:var(--text-faint);}
+  .total-amt .cur{color:var(--gold);opacity:.82;margin-right:.04em;}
+  /* left-align the balance card */
+  .total-card{text-align:left;}
+  #total-lbl,#total-amt{text-align:left;}
   /* first screen: top categories only, rest behind 查看全部 */
   #cat-list .cat-extra{display:none;}
   #cat-list.show-all .cat-extra{display:block;}
@@ -88,7 +98,7 @@
     border-bottom:1px solid var(--border)!important;margin-bottom:0!important;padding:14px 2px!important;}
   #cat-list .cat-row:hover{background:transparent!important;}
   #cat-list .cat-row:last-of-type{border-bottom:0!important;}
-  .total-amt .cur{font-size:.46em;font-weight:400;color:var(--text-dim);margin-right:.14em;letter-spacing:0;}
+  .total-amt .cur{font-size:.46em;font-weight:400;color:var(--gold);opacity:.82;margin-right:.14em;letter-spacing:0;}
   /* detail amounts: Regular, right-aligned, tabular */
   .cat-amt,.txn-amt,.sub-amt,.cat-detail-sub-amt{font-weight:400!important;text-align:right;}
   body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
@@ -560,11 +570,12 @@
   <div class="page active" id="page-dashboard">
     <div class="owner-switch" id="dash-owner-switch" style="margin-top:10px;"></div>
     <div class="total-card">
-      <div class="total-lbl">本月总支出</div>
+      <div class="total-lbl" id="total-lbl">本月收支结余</div>
       <div class="total-amt" id="total-amt">S$ 0.00</div>
+      <div class="total-split" id="total-split"></div>
       <div class="total-sub" id="total-sub">暂无记录</div>
     </div>
-    <div class="section-title">各类别开支排序</div>
+    <div class="section-title">支出排行</div>
     <div id="cat-list"></div>
     <div id="donut-section" style="display:none">
       <div class="section-title">占比分布</div>
@@ -1809,16 +1820,18 @@ function renderDash(){
   const tot=mt.reduce((s,t)=>s+t.amount,0);
   const ownerLabel = dashOwner==='all' ? '' : dashOwner+'的';
   document.getElementById('total-lbl-el')?.remove();
-  document.getElementById('total-amt').innerHTML=`<span class="cur">S$</span>${tot.toFixed(2)}`;
   const incFiltered = dashOwner==='all' ? incomeTxns.filter(t=>t.month===smk()) : incomeTxns.filter(t=>t.month===smk()&&(t.owner||owners[0])===dashOwner);
   const incTot = incFiltered.reduce((s,t)=>s+t.amount,0);
   const net = incTot - tot;
-  const netStr = net >= 0 ? `+S$ ${net.toFixed(2)}` : `-S$ ${Math.abs(net).toFixed(2)}`;
-  const netColor = net >= 0 ? '#6BA89A' : '#c97a7a';
-  document.getElementById('total-sub').innerHTML = mt.length
-    ? `${mt.length} 笔记录 &nbsp;·&nbsp; 收入 <span style="color:#6BA89A">S$ ${incTot.toFixed(2)}</span> &nbsp;·&nbsp; 收支结余 <span style="color:${netColor}">${netStr}</span>`
-      + `<div class="total-caption">收支结余 ＝ 收入 − 消费</div>`
-    : '暂无记录';
+  const sign = net >= 0 ? '+' : '−';
+  // HERO = 收支结余, gold with sign
+  document.getElementById('total-amt').innerHTML =
+    `<span class="cur">${sign}S$</span>${Math.abs(net).toFixed(2)}`;
+  // supporting: 收入 / 支出 as simple rows under a dashed divider
+  document.getElementById('total-split').innerHTML =
+    `<div class="tsplit"><span class="k">收入</span><span class="v">S$ ${incTot.toFixed(2)}</span></div>`
+    + `<div class="tsplit"><span class="k">支出</span><span class="v">S$ ${tot.toFixed(2)}</span></div>`;
+  document.getElementById('total-sub').innerHTML = '收支结余 ＝ 收入 − 支出';
   updatePendingUI();
 
   const tm={};
