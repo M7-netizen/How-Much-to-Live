@@ -131,6 +131,20 @@
   .nav-btn:hover{border-color:var(--gold);color:var(--gold);}
   .nav-btn.active{background:var(--gold);border-color:var(--gold);color:#0f0f0b;font-weight:600;}
 
+  /* ANNUAL */
+  .ann-year-bar{display:flex;align-items:center;justify-content:center;gap:18px;padding:16px 0 4px;}
+  .ann-year-label{font-size:15px;color:var(--gold);letter-spacing:.14em;min-width:90px;text-align:center;}
+  .ann-months{display:flex;align-items:flex-end;gap:5px;height:150px;padding:6px 2px 0;}
+  .ann-mcol{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;}
+  .ann-mbar-wrap{flex:1;width:100%;display:flex;align-items:flex-end;}
+  .ann-mbar{width:100%;background:var(--gold-dim);border:1px solid var(--gold-border);border-radius:5px 5px 2px 2px;transition:height .55s cubic-bezier(.4,0,.2,1);min-height:2px;}
+  .ann-mbar-max{background:var(--gold);border-color:var(--gold);}
+  .ann-mlabel{font-size:10px;color:var(--text-faint);}
+  .ann-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px;}
+  .ann-stat{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px;}
+  .ann-stat-lbl{font-size:11px;color:var(--text-dim);letter-spacing:.03em;}
+  .ann-stat-val{font-size:18px;color:var(--text);margin-top:4px;}
+
   /* MONTH BAR */
   .month-bar{display:flex;align-items:center;justify-content:center;gap:18px;padding:14px 0 6px;
     position:sticky;top:calc(54px + var(--safe-top));background:rgba(15,15,11,0.9);backdrop-filter:blur(10px);z-index:40;}
@@ -651,6 +665,7 @@ input:not([type=checkbox]):not([type=radio]),select,textarea { font-size:16px; }
 <header>
   <nav>
     <button class="nav-btn active" onclick="showPage('dashboard')">总览</button>
+    <button class="nav-btn" onclick="showPage('annual')">年度</button>
     <button class="nav-btn" onclick="showPage('entry')">支出</button>
     <button class="nav-btn" onclick="showPage('income')">收入</button>
     <button class="nav-btn" onclick="showPage('history')">明细</button>
@@ -703,6 +718,25 @@ input:not([type=checkbox]):not([type=radio]),select,textarea { font-size:16px; }
         <div style="font-size:11px;color:var(--text-faint);margin-top:8px;">仅供参考，已计入各类别总开销</div>
       </div>
     </div>
+  </div>
+
+  <!-- ANNUAL -->
+  <div class="page" id="page-annual">
+    <div class="ann-year-bar">
+      <button class="month-arrow" aria-label="上一年" onclick="changeAnnualYear(-1)">‹</button>
+      <span class="ann-year-label" id="annual-year-label"></span>
+      <button class="month-arrow" aria-label="下一年" onclick="changeAnnualYear(1)">›</button>
+    </div>
+    <div class="total-card">
+      <div class="total-lbl">全年收支结余</div>
+      <div class="total-amt" id="annual-total-amt">S$ 0.00</div>
+      <div class="total-sub" id="annual-total-sub">暂无记录</div>
+    </div>
+    <div class="section-title">每月支出</div>
+    <div class="ann-months" id="annual-months"></div>
+    <div class="ann-stats" id="annual-stats"></div>
+    <div class="section-title">全年支出排行</div>
+    <div id="annual-cat-list"></div>
   </div>
 
   <!-- ENTRY -->
@@ -1487,7 +1521,7 @@ function updateMonthLabel(){
 }
 
 // ── PAGES ──
-const PAGE_ORDER = ['dashboard','entry','income','history','settings'];
+const PAGE_ORDER = ['dashboard','annual','entry','income','history','settings'];
 let currentPage = 'dashboard';
 
 // Owner UI
@@ -1774,6 +1808,7 @@ window.showPage=function(name, direction){
   if(name==='income')   buildIncomeEntry();
   if(name==='history')  renderHist();
   if(name==='settings') renderSettings();
+  if(name==='annual')   renderAnnual();
 
   // Make new page visible + force layout in one go
   newPage.style.display = 'block';
@@ -1801,7 +1836,7 @@ window.showPage=function(name, direction){
   document.querySelectorAll('header nav .nav-btn').forEach((b,i)=>{
     b.classList.toggle('active', PAGE_ORDER[i]===name);
   });
-  document.getElementById('month-bar-el').classList.toggle('hidden', name==='settings');
+  document.getElementById('month-bar-el').classList.toggle('hidden', name==='settings' || name==='annual');
 };
 
 // ── DASHBOARD ──
@@ -1917,6 +1952,87 @@ function renderCashflow(mt){
     d += `</div>`;
   }
   if(detEl) detEl.innerHTML = d;
+}
+
+// ── ANNUAL OVERVIEW ──
+let annualYear = (new Date()).getFullYear();
+window.changeAnnualYear = function(d){ annualYear += d; renderAnnual(); };
+function renderAnnual(){
+  const yStr = String(annualYear);
+  const fmt = new Intl.NumberFormat('en-SG', {minimumFractionDigits:2, maximumFractionDigits:2});
+  document.getElementById('annual-year-label').textContent = annualYear + ' 年';
+
+  const exp = txns.filter(t => (t.month||'').slice(0,4) === yStr);
+  const inc = incomeTxns.filter(t => (t.month||'').slice(0,4) === yStr);
+  const expTotal = Math.round(exp.reduce((s,t)=>s+t.amount,0)*100)/100;
+  const incTotal = Math.round(inc.reduce((s,t)=>s+t.amount,0)*100)/100;
+  const balance = Math.round((incTotal - expTotal)*100)/100;
+  const sign = balance > 0 ? '+' : balance < 0 ? '−' : '';
+
+  const amtEl = document.getElementById('annual-total-amt');
+  amtEl.innerHTML = '<span class="cur">' + sign + 'S$</span><span>' + fmt.format(Math.abs(balance)) + '</span>';
+  amtEl.style.color = balance < 0 ? '#CB8E7C' : '';
+  amtEl.querySelectorAll('.cur').forEach(e=>{ e.style.color = balance < 0 ? '#CB8E7C' : ''; e.style.opacity='.8'; });
+  document.getElementById('annual-total-sub').innerHTML =
+    '<div class="receipt-line"><span>收入</span><strong>S$ ' + fmt.format(incTotal) + '</strong></div>' +
+    '<div class="receipt-line"><span>支出</span><strong>S$ ' + fmt.format(expTotal) + '</strong></div>' +
+    '<div class="total-caption">全年收支结余 = 收入 − 支出</div>';
+
+  // monthly expense bars
+  const monExp = Array(12).fill(0), monInc = Array(12).fill(0);
+  exp.forEach(t=>{ const m=parseInt((t.month||'').slice(5,7))-1; if(m>=0&&m<12) monExp[m]+=t.amount; });
+  inc.forEach(t=>{ const m=parseInt((t.month||'').slice(5,7))-1; if(m>=0&&m<12) monInc[m]+=t.amount; });
+  const maxMon = Math.max(...monExp, 1);
+  const peak = Math.max(...monExp);
+  let bars='';
+  for(let i=0;i<12;i++){
+    const h = monExp[i]/maxMon*100;
+    const isMax = monExp[i]>0 && monExp[i]===peak;
+    const tip = MONTHS[i] + ' 支出 S$ ' + monExp[i].toFixed(2) + (monInc[i] ? ' · 收入 S$ ' + monInc[i].toFixed(2) : '');
+    bars += '<div class="ann-mcol" title="'+tip+'"><div class="ann-mbar-wrap"><div class="ann-mbar'+(isMax?' ann-mbar-max':'')+'" style="height:0%" data-h="'+h+'"></div></div><div class="ann-mlabel">'+(i+1)+'</div></div>';
+  }
+  document.getElementById('annual-months').innerHTML = bars;
+
+  // stats
+  const activeMonths = monExp.filter(v=>v>0).length;
+  const avg = activeMonths ? expTotal/activeMonths : 0;
+  const biggestIdx = monExp.indexOf(peak);
+  const workCat = cats.find(c=>c.label==='工作垫付');
+  const workTotal = workCat ? exp.filter(t=>t.catId===workCat.id).reduce((s,t)=>s+t.amount,0) : 0;
+  const stat = (l,v)=>'<div class="ann-stat"><div class="ann-stat-lbl">'+l+'</div><div class="ann-stat-val">'+v+'</div></div>';
+  document.getElementById('annual-stats').innerHTML =
+    stat('月均支出', 'S$ ' + fmt.format(avg)) +
+    stat('最大开支月', peak>0 ? MONTHS[biggestIdx] + ' · S$ ' + fmt.format(peak) : '—') +
+    stat('记账月数', activeMonths + ' 个月') +
+    stat('工作垫付', 'S$ ' + fmt.format(workTotal));
+
+  // category ranking (whole year)
+  const catMap = {};
+  exp.forEach(t=>{ catMap[t.catId] = (catMap[t.catId]||0) + t.amount; });
+  const ranked = Object.entries(catMap).map(([id,total])=>{
+    const c = cats.find(x=>x.id===id) || {label:'其他', emoji:'•', color:'#8a8372'};
+    return {label:c.label, emoji:c.emoji, color:c.color, total};
+  }).filter(c=>c.total>0.001).sort((a,b)=>b.total-a.total);
+  const list = document.getElementById('annual-cat-list');
+  list.innerHTML='';
+  if(!ranked.length){ list.innerHTML='<div style="color:var(--text-faint);font-size:13px;padding:12px 2px;">这一年还没有记录</div>'; }
+  ranked.forEach((cat,i)=>{
+    const pct = expTotal>0 ? cat.total/expTotal*100 : 0;
+    const row = document.createElement('div');
+    row.className = 'cat-row';
+    row.style.animationDelay = (i*.03)+'s';
+    row.innerHTML =
+      '<div class="cat-row-top"><div class="cat-info"><span class="cat-emoji">'+cat.emoji+'</span><span class="cat-name">'+cat.label+'</span>'+
+      (i===0 ? '<span class="cat-badge">最大开支</span>' : '')+'</div>'+
+      '<div class="cat-amounts"><span class="cat-amt">S$ '+cat.total.toFixed(2)+'</span><span class="cat-pct">'+pct.toFixed(1)+'%</span></div></div>'+
+      '<div class="bar-bg"><div class="bar-fill" style="width:0%;background:'+cat.color+'" data-w="'+pct+'"></div></div>';
+    list.appendChild(row);
+  });
+
+  requestAnimationFrame(()=>{
+    document.querySelectorAll('#annual-months .ann-mbar').forEach(b=>b.style.height=b.dataset.h+'%');
+    document.querySelectorAll('#annual-cat-list .bar-fill').forEach(b=>b.style.width=b.dataset.w+'%');
+  });
 }
 
 function renderDash(){
